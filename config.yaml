@@ -1,0 +1,76 @@
+location: India
+country_indeed: India
+include_remote: true
+results_per_query: 15
+hours_old: 168
+experience_filter:
+  enabled: true
+  max_years: 1
+  max_age_days: 7
+  require_positive_signal: true
+  individual_only: true
+role_filter:
+  enabled: true
+  allowed_keywords:
+  - ai
+  - artificial intelligence
+  - genai
+  - generative ai
+  - agentic
+  - ai agent
+  - llm
+  - nlp
+  - deep learning
+  - computer vision
+  - machine learning
+  - ml
+  - mlops
+  - software engineer
+  - software developer
+  - software engineering
+  - sde
+  - swe
+jobspy_sites:
+- linkedin
+- indeed
+- naukri
+- glassdoor
+search_sites:
+- foundit.in
+- shine.com
+- timesjobs.com
+- glassdoor.co.in
+- instahyre.com
+- wellfound.com
+- cutshort.io
+- hirist.tech
+- iimjobs.com
+- internshala.com
+- unstop.com
+- freshersworld.com
+- apna.co
+queries:
+  prefixes:
+  - Intern
+  - Fresher
+  titles:
+  - AI
+  - Agentic AI
+  - ML
+  - Software
+  suffixes:
+  - Engineer
+  exact_queries:
+  - AI Intern
+  - Machine Learning Intern
+  - Software Engineer Intern
+  - Remote AI Intern
+  - Remote Software Engineer Intern
+target_roles:
+- Agentic AI Engineer
+- AI Engineer
+- ML Engineer
+- Software Engineer
+output:
+  database_path: data/jobseeker.db
+  export_markdown_path: data/sorted_jobs.md
