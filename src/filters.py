@@ -59,9 +59,9 @@ REMOTE_SIGNALS = (
     "telecommute",
 )
 
-# Collective / search-result title patterns (e.g. "241 AI intern jobs in India", "Backend Jobs in Bengaluru")
+# Collective / search-result title patterns (e.g. "241 AI intern jobs in India", "44 ML Internships in ...")
 AGGREGATOR_TITLE_RE = re.compile(
-    r"(^\s*[\d,]+\s+.*\bjobs?\b|\bjobs\s+in\b)",
+    r"(^\s*[\d,]+\s+.*\b(?:jobs?|internships?)\b|\b(?:jobs|internships)\s+in\b)",
     re.IGNORECASE,
 )
 

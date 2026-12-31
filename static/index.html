@@ -3,427 +3,232 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jobseeker — Query Builder & Sorted Jobs</title>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --panel-2: #273549;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-hover: #0ea5e9;
-      --green: #22c55e;
-      --amber: #f59e0b;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-    header {
-      padding: 18px 28px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      background: rgba(15, 23, 42, 0.9);
-      position: sticky;
-      top: 0;
-      z-index: 10;
-    }
-    header h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
-    header span { color: var(--muted); font-size: 0.9rem; }
-    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
-    button {
-      background: var(--accent);
-      color: #082f49;
-      border: none;
-      padding: 9px 16px;
-      border-radius: 8px;
-      font-weight: 600;
-      cursor: pointer;
-      font-size: 0.9rem;
-    }
-    button:hover { background: var(--accent-hover); }
-    button.secondary {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-    button.secondary:hover { background: var(--border); }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-    main {
-      max-width: 1260px;
-      margin: 0 auto;
-      padding: 24px;
-      display: grid;
-      grid-template-columns: 380px 1fr;
-      gap: 24px;
-    }
-    @media (max-width: 960px) {
-      main { grid-template-columns: 1fr; }
-    }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px;
-    }
-    .card h2 { margin: 0 0 12px; font-size: 1.1rem; }
-    label {
-      display: block;
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin: 12px 0 5px;
-      font-weight: 600;
-    }
-    textarea, input[type="text"] {
-      width: 100%;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 9px 11px;
-      font-size: 0.9rem;
-      font-family: inherit;
-    }
-    textarea { min-height: 62px; resize: vertical; }
-    .hint { font-size: 0.76rem; color: var(--muted); margin-top: 3px; }
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 10px;
-      max-height: 180px;
-      overflow-y: auto;
-    }
-    .chip {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      color: var(--accent);
-    }
-    .status {
-      margin-top: 12px;
-      padding: 9px 12px;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      display: none;
-    }
-    .status.show { display: block; }
-    .toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-    .role-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 16px;
-    }
-    .tab {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      cursor: pointer;
-    }
-    .tab.active {
-      background: var(--accent);
-      color: #082f49;
-      border-color: var(--accent);
-      font-weight: 700;
-    }
-    .job-list { display: flex; flex-direction: column; gap: 12px; }
-    .job-item {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 14px;
-    }
-    .job-item h3 { margin: 0 0 4px; font-size: 1rem; }
-    .meta { font-size: 0.84rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; }
-    .summary { font-size: 0.86rem; color: #cbd5e1; margin-top: 8px; }
-    .right-col { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; min-width: 96px; }
-    .score {
-      font-size: 0.78rem;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 6px;
-      background: rgba(34, 197, 94, 0.16);
-      color: var(--green);
-    }
-    .apply-btn {
-      text-decoration: none;
-      background: var(--panel-2);
-      color: var(--accent);
-      border: 1px solid var(--border);
-      padding: 6px 12px;
-      border-radius: 7px;
-      font-size: 0.84rem;
-      font-weight: 600;
-    }
-    .apply-btn:hover { background: var(--border); }
-    .empty { color: var(--muted); text-align: center; padding: 36px 12px; }
-  </style>
+  <title>Overview — Jobseeker</title>
+  <link rel="stylesheet" href="/static/css/app.css" />
 </head>
 <body>
-  <header>
-    <div>
-      <h1>Jobseeker</h1>
-      <span>Edit role title combinations & browse sorted job applications</span>
-    </div>
-    <div class="actions">
-      <button class="secondary" id="resortBtn" onclick="runPipeline(true)">Re-sort Existing</button>
-      <button id="runBtn" onclick="runPipeline(false)">Fetch & Sort Jobs</button>
-    </div>
-  </header>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+    <aside id="sidebar" class="sidebar"></aside>
 
-  <main>
-    <!-- Left: Query Combinations Editor -->
-    <section class="card">
-      <h2>Role Title Combinations</h2>
-      <div class="hint">Separate multiple items with commas or new lines.</div>
-
-      <label for="prefixes">Prefixes (optional)</label>
-      <textarea id="prefixes" placeholder=", Junior, Senior"></textarea>
-      <div class="hint">Include an empty entry (leading comma) to also search without a prefix.</div>
-
-      <label for="titles">Core Role Titles</label>
-      <textarea id="titles" placeholder="Python, AI, Backend, Full Stack"></textarea>
-
-      <label for="suffixes">Suffixes</label>
-      <textarea id="suffixes" placeholder="Engineer, Developer"></textarea>
-
-      <label for="exactQueries">Exact Queries</label>
-      <textarea id="exactQueries" placeholder="Machine Learning Engineer"></textarea>
-
-      <label for="targetRoles">Target Role Buckets (for sorting)</label>
-      <textarea id="targetRoles"></textarea>
-
-      <div style="margin-top: 14px; display: flex; gap: 10px;">
-        <button onclick="saveQueries()" style="flex:1;">Save Combinations</button>
-      </div>
-
-      <div id="statusBox" class="status"></div>
-
-      <label>Live Query Preview (<span id="comboCount">0</span>)</label>
-      <div id="comboChips" class="chips"></div>
-    </section>
-
-    <!-- Right: Sorted Job Applications -->
-    <section class="card">
-      <div class="toolbar">
-        <h2 style="margin:0;">Sorted Job Applications (<span id="totalJobs">0</span>)</h2>
-        <input type="text" id="filterInput" placeholder="Filter by title, company, or location..." style="max-width: 280px;" oninput="renderJobs()" />
-      </div>
-
-      <div id="roleTabs" class="role-tabs"></div>
-      <div id="jobList" class="job-list"></div>
-    </section>
-  </main>
-
-  <script>
-    let groupedJobs = {};
-    let activeRole = "ALL";
-
-    function parseList(text, keepEmpty = false) {
-      const parts = text.split(/[\n,]/).map(s => s.trim());
-      if (keepEmpty) {
-        return parts.length ? parts : [""];
-      }
-      return parts.filter(Boolean);
-    }
-
-    function updatePreview() {
-      const prefixes = parseList(document.getElementById("prefixes").value, true);
-      const titles = parseList(document.getElementById("titles").value);
-      const suffixes = parseList(document.getElementById("suffixes").value, true);
-      const exact = parseList(document.getElementById("exactQueries").value);
-
-      const seen = new Set();
-      const combos = [];
-      const add = (q) => {
-        const clean = q.replace(/\s+/g, " ").trim();
-        if (clean && !seen.has(clean.toLowerCase())) {
-          seen.add(clean.toLowerCase());
-          combos.push(clean);
-        }
-      };
-
-      for (const p of prefixes) {
-        for (const t of titles) {
-          for (const s of suffixes) {
-            add(`${p} ${t} ${s}`);
-          }
-        }
-      }
-      for (const e of exact) add(e);
-
-      document.getElementById("comboCount").textContent = combos.length;
-      document.getElementById("comboChips").innerHTML = combos
-        .map(c => `<span class="chip">${escapeHtml(c)}</span>`)
-        .join("");
-    }
-
-    function showStatus(msg) {
-      const box = document.getElementById("statusBox");
-      box.textContent = msg;
-      box.classList.add("show");
-    }
-
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    async function loadConfig() {
-      const res = await fetch("/api/config");
-      const data = await res.json();
-      const q = data.queries || {};
-      document.getElementById("prefixes").value = (q.prefixes || [""]).join(", ");
-      document.getElementById("titles").value = (q.titles || []).join(", ");
-      document.getElementById("suffixes").value = (q.suffixes || [""]).join(", ");
-      document.getElementById("exactQueries").value = (q.exact_queries || []).join(", ");
-      document.getElementById("targetRoles").value = (data.target_roles || []).join(", ");
-      updatePreview();
-    }
-
-    async function saveQueries() {
-      const payload = {
-        prefixes: parseList(document.getElementById("prefixes").value, true),
-        titles: parseList(document.getElementById("titles").value),
-        suffixes: parseList(document.getElementById("suffixes").value, true),
-        exact_queries: parseList(document.getElementById("exactQueries").value),
-        target_roles: parseList(document.getElementById("targetRoles").value),
-      };
-      const res = await fetch("/api/queries", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      showStatus(`Saved! Generated ${data.combinations.length} query combinations.`);
-      updatePreview();
-    }
-
-    async function runPipeline(skipFetch) {
-      const runBtn = document.getElementById("runBtn");
-      const resortBtn = document.getElementById("resortBtn");
-      runBtn.disabled = true;
-      resortBtn.disabled = true;
-      showStatus(skipFetch ? "Re-sorting existing jobs..." : "Fetching & sorting jobs (this may take a moment)...");
-      try {
-        const res = await fetch("/api/run", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ skip_fetch: skipFetch }),
-        });
-        const data = await res.json();
-        showStatus(`Done! Fetched: ${data.fetched}, New saved: ${data.saved_new}, Classified: ${data.classified}.`);
-        await loadJobs();
-      } catch (err) {
-        showStatus("Error running pipeline: " + err.message);
-      } finally {
-        runBtn.disabled = false;
-        resortBtn.disabled = false;
-      }
-    }
-
-    async function loadJobs() {
-      const res = await fetch("/api/jobs");
-      const data = await res.json();
-      groupedJobs = data.grouped || {};
-      document.getElementById("totalJobs").textContent = data.total || 0;
-      renderRoleTabs();
-      renderJobs();
-    }
-
-    function renderRoleTabs() {
-      const roles = Object.keys(groupedJobs);
-      const total = Object.values(groupedJobs).reduce((acc, arr) => acc + arr.length, 0);
-      const tabs = [`<button class="tab ${activeRole === "ALL" ? "active" : ""}" onclick="setRole('ALL')">All (${total})</button>`];
-      for (const r of roles) {
-        tabs.push(`<button class="tab ${activeRole === r ? "active" : ""}" onclick="setRole('${escapeHtml(r)}')">${escapeHtml(r)} (${groupedJobs[r].length})</button>`);
-      }
-      document.getElementById("roleTabs").innerHTML = tabs.join("");
-    }
-
-    function setRole(role) {
-      activeRole = role;
-      renderRoleTabs();
-      renderJobs();
-    }
-
-    function renderJobs() {
-      const q = document.getElementById("filterInput").value.trim().toLowerCase();
-      const rolesToShow = activeRole === "ALL" ? Object.keys(groupedJobs) : [activeRole];
-      const items = [];
-
-      for (const role of rolesToShow) {
-        for (const job of (groupedJobs[role] || [])) {
-          const hay = `${job.title} ${job.company} ${job.location} ${job.source}`.toLowerCase();
-          if (q && !hay.includes(q)) continue;
-          items.push({ ...job, _role: role });
-        }
-      }
-
-      const container = document.getElementById("jobList");
-      if (!items.length) {
-        container.innerHTML = `<div class="empty">No matching job postings yet. Edit your combinations and click <b>Fetch & Sort Jobs</b>.</div>`;
-        return;
-      }
-
-      container.innerHTML = items.map(job => `
-        <div class="job-item">
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+          </button>
           <div>
-            <h3>${escapeHtml(job.title)}</h3>
-            <div class="meta">
-              <span><b>${escapeHtml(job.company)}</b></span>
-              <span>${escapeHtml(job.location || "India")}</span>
-              <span>Source: ${escapeHtml(job.source)}</span>
-              <span>Role: ${escapeHtml(job._role)}</span>
-            </div>
-            ${job.summary ? `<div class="summary">${escapeHtml(job.summary)}</div>` : ""}
-          </div>
-          <div class="right-col">
-            <span class="score">Score: ${job.relevance_score ?? 0}</span>
-            <a class="apply-btn" href="${escapeHtml(job.url)}" target="_blank" rel="noopener">Apply ↗</a>
+            <h1 class="page-title">Overview</h1>
+            <div class="page-subtitle">Your job pipeline health, top matches, and quick AI search</div>
           </div>
         </div>
-      `).join("");
+        <div class="topbar-actions">
+          <a class="btn btn-secondary btn-sm" href="/queries">Configure Queries</a>
+          <a class="btn btn-primary btn-sm" href="/jobs">Browse All Jobs</a>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <!-- KPI Summary -->
+        <section class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Total Tracked</div>
+            <div class="kpi-value" id="kpiTotal">—</div>
+            <div class="kpi-sub">Saved across all role buckets</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Pending Review</div>
+            <div class="kpi-value" id="kpiPending" style="color: var(--accent);">—</div>
+            <div class="kpi-sub">Unapplied opportunities</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Applied</div>
+            <div class="kpi-value" id="kpiApplied" style="color: var(--emerald);">—</div>
+            <div class="kpi-sub">Tracked applications sent</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Query Combos</div>
+            <div class="kpi-value" id="kpiCombos" style="color: var(--accent-indigo);">—</div>
+            <div class="kpi-sub" id="kpiLocation">Location: —</div>
+          </div>
+        </section>
+
+        <!-- Quick AI Agent Launch -->
+        <section class="card">
+          <div class="card-header" style="margin-bottom: 12px;">
+            <div>
+              <h2 class="card-title">Quick AI Agent Search</h2>
+              <div class="card-desc">Describe your ideal role, location, or timeframe and launch directly into the AI Agent workspace.</div>
+            </div>
+            <a class="btn btn-ghost btn-sm" href="/agent">Open Full Agent →</a>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <input
+              type="text"
+              id="quickAgentInput"
+              placeholder="e.g. Find me remote or Bengaluru Agentic AI and ML intern roles posted in the last 7 days"
+              style="flex: 1; min-width: 240px;"
+              onkeydown="if(event.key==='Enter') launchAgent()"
+            />
+            <button class="btn btn-primary" onclick="launchAgent()">Ask Agent</button>
+          </div>
+        </section>
+
+        <!-- Main Two-Column Section -->
+        <section class="grid-sidebar">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Top Pending Opportunities</h2>
+                <div class="card-desc">Highest relevance unapplied openings ready for review</div>
+              </div>
+              <a class="btn btn-secondary btn-sm" href="/jobs">View Inventory →</a>
+            </div>
+            <div id="topJobsList" class="job-list"></div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 20px;">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Role Distribution</h2>
+                  <div class="card-desc">Click any role to filter in Job Inventory</div>
+                </div>
+              </div>
+              <div id="roleDistribution" class="role-bar-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header" style="margin-bottom: 12px;">
+                <div>
+                  <h2 class="card-title">Active Sources</h2>
+                  <div class="card-desc">Job boards &amp; search domains configured in config.yaml</div>
+                </div>
+              </div>
+              <div id="sourcesChips" class="chips"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/common.js"></script>
+  <script>
+    renderSidebar("overview");
+
+    let groupedJobs = {};
+
+    function launchAgent() {
+      const q = document.getElementById("quickAgentInput").value.trim();
+      if (!q) {
+        window.location.href = "/agent";
+        return;
+      }
+      window.location.href = `/agent?q=${encodeURIComponent(q)}`;
     }
 
-    ["prefixes", "titles", "suffixes", "exactQueries"].forEach(id => {
-      document.getElementById(id).addEventListener("input", updatePreview);
-    });
+    async function loadDashboard() {
+      const [jobsRes, cfgRes] = await Promise.all([
+        fetch("/api/jobs"),
+        fetch("/api/config"),
+      ]);
+      const jobsData = await jobsRes.json();
+      const cfgData = await cfgRes.json();
 
-    loadConfig();
-    loadJobs();
+      groupedJobs = jobsData.grouped || {};
+      const total = jobsData.total || 0;
+      const applied = jobsData.applied_count || 0;
+      const pending = jobsData.pending_count || 0;
+
+      document.getElementById("kpiTotal").textContent = total;
+      document.getElementById("kpiApplied").textContent = applied;
+      document.getElementById("kpiPending").textContent = pending;
+      document.getElementById("kpiCombos").textContent = (cfgData.combinations || []).length;
+      document.getElementById("kpiLocation").textContent = `Location: ${cfgData.location || "India"}`;
+
+      const sources = [
+        ...(cfgData.jobspy_sites || []).map(s => `<span class="chip chip-accent">${escapeHtml(s)}</span>`),
+        ...(cfgData.search_sites || []).slice(0, 8).map(s => `<span class="chip">${escapeHtml(s)}</span>`),
+      ];
+      if ((cfgData.search_sites || []).length > 8) {
+        sources.push(`<span class="chip">+${cfgData.search_sites.length - 8} more</span>`);
+      }
+      document.getElementById("sourcesChips").innerHTML = sources.join("") || `<span class="field-hint">No sources configured</span>`;
+
+      renderTopPending();
+      renderRoleDistribution(total);
+    }
+
+    function renderTopPending() {
+      const pending = [];
+      for (const [role, rows] of Object.entries(groupedJobs)) {
+        for (const job of rows) {
+          if (!job.applied) pending.push({ ...job, _role: role });
+        }
+      }
+      pending.sort((a, b) => (b.relevance_score ?? 0) - (a.relevance_score ?? 0));
+      const top = pending.slice(0, 5);
+
+      const container = document.getElementById("topJobsList");
+      if (!top.length) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <h3>No pending opportunities</h3>
+            <p>Click <b>Fetch &amp; Sort Jobs</b> in the sidebar to discover new openings.</p>
+          </div>
+        `;
+        return;
+      }
+      container.innerHTML = top.map(j => renderJobCardHtml(j, j._role)).join("");
+    }
+
+    function renderRoleDistribution(total) {
+      const container = document.getElementById("roleDistribution");
+      const entries = Object.entries(groupedJobs).sort((a, b) => b[1].length - a[1].length);
+      if (!entries.length) {
+        container.innerHTML = `<div class="field-hint">No jobs saved yet.</div>`;
+        return;
+      }
+      container.innerHTML = entries.map(([role, rows]) => {
+        const pct = total ? Math.round((rows.length / total) * 100) : 0;
+        const pendingCount = rows.filter(r => !r.applied).length;
+        return `
+          <a class="role-bar-item" href="/jobs?role=${encodeURIComponent(role)}">
+            <div class="role-bar-head">
+              <span style="font-weight: 600;">${escapeHtml(role)}</span>
+              <span style="color: var(--text-secondary); font-size: 0.8rem;">${rows.length} total · ${pendingCount} pending</span>
+            </div>
+            <div class="role-bar-track">
+              <div class="role-bar-fill" style="width: ${pct}%;"></div>
+            </div>
+          </a>
+        `;
+      }).join("");
+    }
+
+    async function handleToggleApplied(jobId, applied) {
+      const res = await fetch(`/api/jobs/${jobId}/applied`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applied }),
+      });
+      if (!res.ok) return;
+      showToast(applied ? "Marked as applied" : "Moved back to pending", "success");
+      await refreshNavBadge();
+      await loadDashboard();
+    }
+
+    async function handleRemoveJob(jobId) {
+      const res = await fetch(`/api/jobs/${jobId}`, { method: "DELETE" });
+      if (!res.ok) return;
+      showToast("Removed job from inventory", "info");
+      await refreshNavBadge();
+      await loadDashboard();
+    }
+
+    window.onPipelineComplete = loadDashboard;
+    loadDashboard();
   </script>
 </body>
 </html>

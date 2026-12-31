@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Job Inventory — Jobseeker</title>
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+    <aside id="sidebar" class="sidebar"></aside>
+
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+          </button>
+          <div>
+            <h1 class="page-title">Job Inventory</h1>
+            <div class="page-subtitle">Browse, filter, and track your sorted job applications</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span class="chip chip-accent">Pending: <b id="pendingCount">0</b></span>
+          <span class="chip chip-emerald">Applied: <b id="appliedCount">0</b></span>
+          <span class="chip">Total: <b id="totalJobs">0</b></span>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <section class="card">
+          <div class="card-header" style="margin-bottom: 14px;">
+            <div class="tabs">
+              <button class="tab active" id="status-ALL" onclick="setStatusFilter('ALL')">All</button>
+              <button class="tab" id="status-PENDING" onclick="setStatusFilter('PENDING')">Not Applied</button>
+              <button class="tab" id="status-APPLIED" onclick="setStatusFilter('APPLIED')">Applied</button>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+              <select id="sortSelect" onchange="renderJobs()" style="width: auto; min-width: 165px;">
+                <option value="score">Sort: Highest Score</option>
+                <option value="company">Sort: Company A–Z</option>
+                <option value="title">Sort: Title A–Z</option>
+              </select>
+              <input
+                type="search"
+                id="filterInput"
+                placeholder="Search title, company, location..."
+                style="width: 240px;"
+                oninput="renderJobs()"
+              />
+            </div>
+          </div>
+
+          <div id="roleTabs" class="tabs" style="margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border-subtle);"></div>
+          <div id="jobList" class="job-list"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/common.js"></script>
+  <script>
+    renderSidebar("jobs");
+
+    let groupedJobs = {};
+    let activeRole = new URLSearchParams(window.location.search).get("role") || "ALL";
+    let statusFilter = "ALL";
+
+    function updateInventoryCounts() {
+      let total = 0;
+      let applied = 0;
+      for (const rows of Object.values(groupedJobs)) {
+        for (const j of rows) {
+          total++;
+          if (j.applied) applied++;
+        }
+      }
+      document.getElementById("totalJobs").textContent = total;
+      document.getElementById("appliedCount").textContent = applied;
+      document.getElementById("pendingCount").textContent = total - applied;
+    }
+
+    function setStatusFilter(next) {
+      statusFilter = next;
+      ["ALL", "PENDING", "APPLIED"].forEach(k => {
+        document.getElementById(`status-${k}`).classList.toggle("active", k === next);
+      });
+      renderJobs();
+    }
+
+    function setRole(role) {
+      activeRole = role;
+      renderRoleTabs();
+      renderJobs();
+    }
+
+    function renderRoleTabs() {
+      const roles = Object.keys(groupedJobs);
+      if (activeRole !== "ALL" && !groupedJobs[activeRole]) {
+        activeRole = "ALL";
+      }
+      const total = Object.values(groupedJobs).reduce((acc, arr) => acc + arr.length, 0);
+      const tabs = [
+        `<button class="tab ${activeRole === "ALL" ? "active" : ""}" onclick="setRole('ALL')">All Roles (${total})</button>`
+      ];
+      for (const r of roles) {
+        tabs.push(
+          `<button class="tab ${activeRole === r ? "active" : ""}" onclick="setRole('${escapeHtml(r)}')">${escapeHtml(r)} (${groupedJobs[r].length})</button>`
+        );
+      }
+      document.getElementById("roleTabs").innerHTML = tabs.join("");
+    }
+
+    function renderJobs() {
+      const q = document.getElementById("filterInput").value.trim().toLowerCase();
+      const sortBy = document.getElementById("sortSelect").value;
+      const rolesToShow = activeRole === "ALL" ? Object.keys(groupedJobs) : [activeRole];
+      const items = [];
+
+      for (const role of rolesToShow) {
+        for (const job of (groupedJobs[role] || [])) {
+          const isApplied = Boolean(job.applied);
+          if (statusFilter === "PENDING" && isApplied) continue;
+          if (statusFilter === "APPLIED" && !isApplied) continue;
+          const hay = `${job.title} ${job.company} ${job.location} ${job.source} ${job.summary || ""}`.toLowerCase();
+          if (q && !hay.includes(q)) continue;
+          items.push({ ...job, _role: role });
+        }
+      }
+
+      if (sortBy === "score") {
+        items.sort((a, b) => (b.relevance_score ?? 0) - (a.relevance_score ?? 0));
+      } else if (sortBy === "company") {
+        items.sort((a, b) => (a.company || "").localeCompare(b.company || ""));
+      } else if (sortBy === "title") {
+        items.sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+      }
+
+      const container = document.getElementById("jobList");
+      if (!items.length) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <h3>No matching job postings</h3>
+            <p>Try switching role or status filters, or click <b>Fetch &amp; Sort Jobs</b> in the sidebar.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = items.map(job => renderJobCardHtml(job, job._role)).join("");
+    }
+
+    async function loadJobs() {
+      const res = await fetch("/api/jobs");
+      const data = await res.json();
+      groupedJobs = data.grouped || {};
+      updateInventoryCounts();
+      renderRoleTabs();
+      renderJobs();
+    }
+
+    function applyHrSearchToJob(jobId, hr) {
+      if (!hr) return;
+      for (const rows of Object.values(groupedJobs)) {
+        for (const j of rows) {
+          if (j.id === jobId) {
+            j.hr_status = hr.status;
+            j.hr_reason = hr.reason;
+            j.hr_confidence_level = hr.confidence_level;
+            j.hr_company_website = hr.company_website;
+            j.hr_company_linkedin_url = hr.company_linkedin_url;
+            j.hr_contact_name = hr.contact_name;
+            j.hr_contact_title = hr.contact_title;
+            j.hr_contact_company = hr.contact_company;
+            j.hr_linkedin_url = hr.linkedin_url;
+            j.hr_work_email = hr.work_email;
+            j.hr_source_url = hr.source_url;
+            j.hr_verified_at = hr.verified_at;
+          }
+        }
+      }
+    }
+
+    async function retryHrSearch(jobId) {
+      const res = await fetch(`/api/jobs/${jobId}/hr-contact/retry`, { method: "POST" });
+      if (!res.ok) return;
+      const data = await res.json();
+      applyHrSearchToJob(jobId, data.hr_search);
+      showToast("Re-running 5-stage HR discovery pipeline...", "info");
+      renderJobs();
+      pollHrContact(jobId);
+    }
+    window.retryHrSearch = retryHrSearch;
+
+    async function pollHrContact(jobId, attempts = 0) {
+      if (attempts > 10) return;
+      await new Promise(r => setTimeout(r, 2000));
+      const res = await fetch(`/api/jobs/${jobId}/hr-contact`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const hr = data.hr_search;
+      if (!hr) return;
+      applyHrSearchToJob(jobId, hr);
+      renderJobs();
+      if (hr.status === "pending") {
+        pollHrContact(jobId, attempts + 1);
+      } else if (hr.status === "verified") {
+        showToast(`HR contact found: ${hr.contact_name}`, "success");
+      }
+    }
+
+    async function handleToggleApplied(jobId, applied) {
+      const res = await fetch(`/api/jobs/${jobId}/applied`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applied }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      for (const rows of Object.values(groupedJobs)) {
+        for (const j of rows) {
+          if (j.id === jobId) j.applied = applied ? 1 : 0;
+        }
+      }
+      applyHrSearchToJob(jobId, data.hr_search);
+      showToast(applied ? "Marked as applied — finding HR contact" : "Marked as pending", "success");
+      updateInventoryCounts();
+      refreshNavBadge();
+      renderJobs();
+      if (applied && data.hr_search && data.hr_search.status === "pending") {
+        pollHrContact(jobId);
+      }
+    }
+
+    async function handleRemoveJob(jobId) {
+      const res = await fetch(`/api/jobs/${jobId}`, { method: "DELETE" });
+      if (!res.ok) return;
+      for (const role of Object.keys(groupedJobs)) {
+        groupedJobs[role] = groupedJobs[role].filter(j => j.id !== jobId);
+        if (!groupedJobs[role].length) delete groupedJobs[role];
+      }
+      showToast("Removed job from inventory", "info");
+      updateInventoryCounts();
+      refreshNavBadge();
+      renderRoleTabs();
+      renderJobs();
+    }
+
+    window.onPipelineComplete = loadJobs;
+    loadJobs();
+  </script>
+</body>
+</html>

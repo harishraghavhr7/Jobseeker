@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Query Builder — Jobseeker</title>
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+    <aside id="sidebar" class="sidebar"></aside>
+
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+          </button>
+          <div>
+            <h1 class="page-title">Query Builder</h1>
+            <div class="page-subtitle">Configure role title combinations, target buckets, and search parameters</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-primary btn-sm" onclick="saveQueries()">Save Combinations</button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <section class="grid-2">
+          <!-- Left: Form -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Role Title Combinations</h2>
+                <div class="card-desc">Separate multiple items with commas or new lines.</div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="prefixes">Prefixes (optional)</label>
+              <textarea id="prefixes" placeholder=", Junior, Senior"></textarea>
+              <div class="field-hint">Include an empty entry (leading comma) to also search without a prefix.</div>
+            </div>
+
+            <div class="field">
+              <label for="titles">Core Role Titles</label>
+              <textarea id="titles" placeholder="AI, Agentic AI, ML, Software"></textarea>
+            </div>
+
+            <div class="field">
+              <label for="suffixes">Suffixes</label>
+              <textarea id="suffixes" placeholder="Engineer, Developer"></textarea>
+            </div>
+
+            <div class="field">
+              <label for="exactQueries">Exact Queries</label>
+              <textarea id="exactQueries" placeholder="Machine Learning Intern, AI Intern"></textarea>
+            </div>
+
+            <div class="field">
+              <label for="targetRoles">Target Role Buckets (for sorting)</label>
+              <textarea id="targetRoles"></textarea>
+            </div>
+
+            <div style="margin-top: 18px; display: flex; gap: 10px;">
+              <button class="btn btn-primary" style="flex: 1;" onclick="saveQueries()">Save Combinations</button>
+            </div>
+
+            <div id="statusBox" class="status-banner" style="margin-top: 14px;"></div>
+          </div>
+
+          <!-- Right: Live Preview + Config Overview -->
+          <div style="display: flex; flex-direction: column; gap: 20px;">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Live Query Preview</h2>
+                  <div class="card-desc">Generated combinations sent to job fetchers</div>
+                </div>
+                <span class="chip chip-accent"><b id="comboCount">0</b>&nbsp;queries</span>
+              </div>
+              <div id="comboChips" class="chips" style="max-height: 320px; overflow-y: auto;"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header" style="margin-bottom: 12px;">
+                <div>
+                  <h2 class="card-title">Pipeline Environment</h2>
+                  <div class="card-desc">Read-only settings loaded from config.yaml</div>
+                </div>
+                <span class="chip" id="cfgLocation">Location: —</span>
+              </div>
+              <div class="field">
+                <label>JobSpy Boards</label>
+                <div id="jobspyChips" class="chips"></div>
+              </div>
+              <div class="field">
+                <label>Web Search Domains</label>
+                <div id="searchSiteChips" class="chips"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/common.js"></script>
+  <script>
+    renderSidebar("queries");
+
+    function parseList(text, keepEmpty = false) {
+      const parts = text.split(/[\n,]/).map(s => s.trim());
+      if (keepEmpty) {
+        return parts.length ? parts : [""];
+      }
+      return parts.filter(Boolean);
+    }
+
+    function updatePreview() {
+      const prefixes = parseList(document.getElementById("prefixes").value, true);
+      const titles = parseList(document.getElementById("titles").value);
+      const suffixes = parseList(document.getElementById("suffixes").value, true);
+      const exact = parseList(document.getElementById("exactQueries").value);
+
+      const seen = new Set();
+      const combos = [];
+      const add = (q) => {
+        const clean = q.replace(/\s+/g, " ").trim();
+        if (clean && !seen.has(clean.toLowerCase())) {
+          seen.add(clean.toLowerCase());
+          combos.push(clean);
+        }
+      };
+
+      for (const p of prefixes) {
+        for (const t of titles) {
+          for (const s of suffixes) {
+            add(`${p} ${t} ${s}`);
+          }
+        }
+      }
+      for (const e of exact) add(e);
+
+      document.getElementById("comboCount").textContent = combos.length;
+      document.getElementById("comboChips").innerHTML = combos
+        .map(c => `<span class="chip chip-accent">${escapeHtml(c)}</span>`)
+        .join("") || `<span class="field-hint">No query combinations yet.</span>`;
+    }
+
+    async function loadConfig() {
+      const res = await fetch("/api/config");
+      const data = await res.json();
+      const q = data.queries || {};
+      document.getElementById("prefixes").value = (q.prefixes || [""]).join(", ");
+      document.getElementById("titles").value = (q.titles || []).join(", ");
+      document.getElementById("suffixes").value = (q.suffixes || [""]).join(", ");
+      document.getElementById("exactQueries").value = (q.exact_queries || []).join(", ");
+      document.getElementById("targetRoles").value = (data.target_roles || []).join(", ");
+
+      document.getElementById("cfgLocation").textContent = `Location: ${data.location || "India"}`;
+      document.getElementById("jobspyChips").innerHTML = (data.jobspy_sites || [])
+        .map(s => `<span class="chip chip-emerald">${escapeHtml(s)}</span>`)
+        .join("");
+      document.getElementById("searchSiteChips").innerHTML = (data.search_sites || [])
+        .map(s => `<span class="chip">${escapeHtml(s)}</span>`)
+        .join("");
+
+      updatePreview();
+    }
+
+    async function saveQueries() {
+      const payload = {
+        prefixes: parseList(document.getElementById("prefixes").value, true),
+        titles: parseList(document.getElementById("titles").value),
+        suffixes: parseList(document.getElementById("suffixes").value, true),
+        exact_queries: parseList(document.getElementById("exactQueries").value),
+        target_roles: parseList(document.getElementById("targetRoles").value),
+      };
+      const res = await fetch("/api/queries", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      const box = document.getElementById("statusBox");
+      box.className = "status-banner show success";
+      box.textContent = `Saved! Generated ${data.combinations.length} query combinations.`;
+      showToast(`Saved ${data.combinations.length} query combinations`, "success");
+      updatePreview();
+    }
+
+    ["prefixes", "titles", "suffixes", "exactQueries"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updatePreview);
+    });
+
+    loadConfig();
+  </script>
+</body>
+</html>

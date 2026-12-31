@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Search Agent — Jobseeker</title>
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+    <aside id="sidebar" class="sidebar"></aside>
+
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+          </button>
+          <div>
+            <h1 class="page-title">AI Search Agent</h1>
+            <div class="page-subtitle">Natural-language job discovery, criteria extraction, and smart filtering</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <a class="btn btn-secondary btn-sm" href="/jobs">Open Full Inventory</a>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <!-- Prompt Composer -->
+        <section class="card">
+          <div class="card-header" style="margin-bottom: 12px;">
+            <div>
+              <h2 class="card-title">Describe Your Target Role</h2>
+              <div class="card-desc">Specify roles, experience level (intern/fresher), location or remote, posted timeframe, and skills.</div>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <input
+              type="text"
+              id="agentQuery"
+              placeholder="e.g. Find me remote or Bengaluru Agentic AI and ML intern roles posted in the last 7 days"
+              style="flex: 1; min-width: 260px;"
+              onkeydown="if(event.key==='Enter') runAgent(false)"
+            />
+            <button class="btn btn-primary" id="agentBtn" onclick="runAgent(false)">Ask Agent &amp; Search</button>
+            <button class="btn btn-secondary" id="agentCachedBtn" onclick="runAgent(true)">Filter Saved Jobs</button>
+          </div>
+
+          <div style="margin-top: 14px;">
+            <div class="field-hint" style="margin-bottom: 7px;">Try a preset prompt:</div>
+            <div class="chips">
+              <button class="tab" onclick="usePreset('Find me remote or Bengaluru Agentic AI and ML intern roles posted in the last 7 days')">Remote / Bengaluru Agentic AI Intern</button>
+              <button class="tab" onclick="usePreset('Fresher Software Engineer and AI Engineer openings in India posted this week')">Fresher SWE &amp; AI India</button>
+              <button class="tab" onclick="usePreset('Remote LLM, GenAI, or Python backend intern jobs')">Remote LLM &amp; Python Intern</button>
+            </div>
+          </div>
+
+          <div id="agentStatus" class="status-banner" style="margin-top: 16px;"></div>
+        </section>
+
+        <!-- Extracted Criteria -->
+        <section id="criteriaCard" class="card" style="display: none;">
+          <div class="card-header" style="margin-bottom: 12px;">
+            <div>
+              <h2 class="card-title">Extracted Search Criteria</h2>
+              <div class="card-desc">Structured parameters inferred by the AI agent</div>
+            </div>
+            <span class="chip chip-emerald" id="matchBadge">0 matched</span>
+          </div>
+          <div id="agentCriteria" class="chips"></div>
+        </section>
+
+        <!-- Results -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Matched Openings (<span id="resultsCount">0</span>)</h2>
+              <div class="card-desc">Opportunities matching your natural-language request</div>
+            </div>
+          </div>
+          <div id="agentResults" class="job-list">
+            <div class="empty-state">
+              <h3>Ready to search</h3>
+              <p>Enter a natural-language prompt above or pick a preset to discover matching openings.</p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/common.js"></script>
+  <script>
+    renderSidebar("agent");
+
+    let agentJobs = [];
+
+    function usePreset(text) {
+      document.getElementById("agentQuery").value = text;
+      runAgent(false);
+    }
+
+    async function runAgent(skipFetch) {
+      const q = document.getElementById("agentQuery").value.trim();
+      const statusBox = document.getElementById("agentStatus");
+      if (!q) {
+        statusBox.className = "status-banner show error";
+        statusBox.textContent = "Please enter a job search request first.";
+        return;
+      }
+
+      const btn = document.getElementById("agentBtn");
+      const cachedBtn = document.getElementById("agentCachedBtn");
+      btn.disabled = true;
+      cachedBtn.disabled = true;
+
+      statusBox.className = "status-banner show info";
+      statusBox.textContent = skipFetch
+        ? "Agent is extracting criteria and filtering your saved jobs..."
+        : "Agent is extracting criteria, searching job sources, and filtering openings...";
+
+      try {
+        const res = await fetch("/api/agent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: q, skip_fetch: skipFetch }),
+        });
+        const data = await res.json();
+        const c = data.criteria || {};
+
+        const chips = [
+          `Roles: ${(c.roles || []).join(", ") || "Any"}`,
+          `Level: ${c.experience_level || "fresher_or_intern"} (max ${c.max_years ?? 1}y)`,
+          `Location: ${c.location || "India"}`,
+          `Remote only: ${c.remote_only ? "Yes" : "No"}`,
+          `Max age: ${c.max_age_days ?? 7}d`,
+        ];
+        if ((c.skills || []).length) chips.push(`Skills: ${c.skills.join(", ")}`);
+        (c.search_queries || []).forEach(sq => chips.push(`Query: ${sq}`));
+
+        document.getElementById("agentCriteria").innerHTML = chips
+          .map(ch => `<span class="chip chip-accent">${escapeHtml(ch)}</span>`)
+          .join("");
+        document.getElementById("criteriaCard").style.display = "block";
+        document.getElementById("matchBadge").textContent = `${data.matched_count ?? 0} matched`;
+
+        statusBox.className = "status-banner show success";
+        statusBox.textContent = `${c.explanation || "Agent search complete."} Matched ${data.matched_count} openings (fetched: ${data.fetched}, filtered: ${data.filtered}, new saved: ${data.saved_new}).`;
+
+        agentJobs = data.jobs || [];
+        renderAgentResults();
+        refreshNavBadge();
+      } catch (err) {
+        statusBox.className = "status-banner show error";
+        statusBox.textContent = "Agent error: " + err.message;
+      } finally {
+        btn.disabled = false;
+        cachedBtn.disabled = false;
+      }
+    }
+
+    function renderAgentResults() {
+      document.getElementById("resultsCount").textContent = agentJobs.length;
+      const container = document.getElementById("agentResults");
+      if (!agentJobs.length) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <h3>No openings matched your criteria</h3>
+            <p>Try broadening your location, increasing the age window, or running a live web search.</p>
+          </div>
+        `;
+        return;
+      }
+      container.innerHTML = agentJobs
+        .map(job => renderJobCardHtml(job, job.role_category || "Other"))
+        .join("");
+    }
+
+    async function handleToggleApplied(jobId, applied) {
+      const res = await fetch(`/api/jobs/${jobId}/applied`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applied }),
+      });
+      if (!res.ok) return;
+      agentJobs.forEach(j => {
+        if (j.id === jobId) j.applied = applied ? 1 : 0;
+      });
+      showToast(applied ? "Marked as applied" : "Marked as pending", "success");
+      refreshNavBadge();
+      renderAgentResults();
+    }
+
+    async function handleRemoveJob(jobId) {
+      const res = await fetch(`/api/jobs/${jobId}`, { method: "DELETE" });
+      if (!res.ok) return;
+      agentJobs = agentJobs.filter(j => j.id !== jobId);
+      showToast("Removed job from inventory", "info");
+      refreshNavBadge();
+      renderAgentResults();
+    }
+
+    const initialQ = new URLSearchParams(window.location.search).get("q");
+    if (initialQ) {
+      document.getElementById("agentQuery").value = initialQ;
+      runAgent(false);
+    }
+  </script>
+</body>
+</html>

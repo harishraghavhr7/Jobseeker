@@ -28,14 +28,15 @@ def classify_jobs(
     return [_classify_with_rules(row, target_roles) for row in rows]
 
 
-def _classify_with_llm(
-    rows: list[sqlite3.Row],
-    target_roles: list[str],
-    api_key: str,
-) -> list[tuple[int, str, int, str]]:
+def get_llm_client(api_key: str | None = None):
+    """Return (OpenAI client, model) configured for OpenAI or OpenRouter, or None if no key."""
+    key = (api_key if api_key is not None else os.getenv("LLM_API_KEY", "")).strip()
+    if not key:
+        return None
+
     from openai import OpenAI
 
-    is_openrouter = api_key.startswith("sk-or-v1-")
+    is_openrouter = key.startswith("sk-or-v1-")
     env_base_url = os.getenv("LLM_BASE_URL", "").strip()
     env_model = os.getenv("LLM_MODEL", "").strip()
 
@@ -54,10 +55,18 @@ def _classify_with_llm(
     else:
         model = env_model or "gpt-4o-mini"
 
-    client = OpenAI(
-        api_key=api_key,
-        base_url=base_url,
-    )
+    return OpenAI(api_key=key, base_url=base_url), model
+
+
+def _classify_with_llm(
+    rows: list[sqlite3.Row],
+    target_roles: list[str],
+    api_key: str,
+) -> list[tuple[int, str, int, str]]:
+    client_and_model = get_llm_client(api_key)
+    if client_and_model is None:
+        return [_classify_with_rules(row, target_roles) for row in rows]
+    client, model = client_and_model
 
     results: list[tuple[int, str, int, str]] = []
     batch_size = 15
